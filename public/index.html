@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <h1>🌤️ Weather Dashboard</h1>
+      <p class="subtitle">Get weather updates for any city</p>
+    </header>
+
+    <!-- Search Section -->
+    <div class="search-section">
+      <form id="searchForm" class="search-form">
+        <div class="input-group">
+          <input 
+            type="text" 
+            id="cityInput" 
+            placeholder="Enter city name..." 
+            class="search-input"
+            autocomplete="off"
+          >
+          <button type="submit" class="search-btn">
+            <span>Search</span>
+          </button>
+        </div>
+      </form>
+      <div id="error" class="error-message"></div>
+    </div>
+
+    <!-- Weather Card -->
+    <div id="weatherCard" class="weather-card hidden">
+      <div class="weather-header">
+        <div class="city-info">
+          <h2 id="cityName" class="city-name"></h2>
+          <p id="dateTime" class="date-time"></p>
+        </div>
+        <div class="weather-icon-container">
+          <img id="weatherIcon" class="weather-icon" alt="Weather icon">
+        </div>
+      </div>
+
+      <div class="temperature-section">
+        <div class="temp-main">
+          <span id="temperature" class="temperature"></span>
+          <span class="unit">°C</span>
+        </div>
+        <p id="description" class="description"></p>
+      </div>
+
+      <div class="feels-like">
+        <p>Feels like <span id="feelsLike"></span>°C</p>
+      </div>
+
+      <div class="weather-details">
+        <div class="detail-item">
+          <div class="detail-icon">💧</div>
+          <div class="detail-info">
+            <p class="detail-label">Humidity</p>
+            <p id="humidity" class="detail-value"></p>
+          </div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-icon">💨</div>
+          <div class="detail-info">
+            <p class="detail-label">Wind Speed</p>
+            <p id="windSpeed" class="detail-value"></p>
+          </div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-icon">🔽</div>
+          <div class="detail-info">
+            <p class="detail-label">Pressure</p>
+            <p id="pressure" class="detail-value"></p>
+          </div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-icon">☁️</div>
+          <div class="detail-info">
+            <p class="detail-label">Cloudiness</p>
+            <p id="clouds" class="detail-value"></p>
+          </div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-icon">🌡️</div>
+          <div class="detail-info">
+            <p class="detail-label">Min/Max</p>
+            <p id="tempRange" class="detail-value"></p>
+          </div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-icon">🕐</div>
+          <div class="detail-info">
+            <p class="detail-label">Sunrise/Sunset</p>
+            <p id="sunTimes" class="detail-value"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <p>Loading weather data...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="empty-state">
+      <p class="empty-emoji">🔍</p>
+      <p class="empty-text">Search for a city to get started</p>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+</body>
+</html>

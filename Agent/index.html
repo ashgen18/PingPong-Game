@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 400px;
+            background: #1a1a1a;
+            border: 3px solid #00ff00;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+        }
+
+        canvas {
+            display: block;
+            background: #000;
+            width: 100%;
+            height: 100%;
+        }
+
+        .game-over-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .game-over-screen.active {
+            display: flex;
+        }
+
+        .game-over-screen h1 {
+            color: #00ff00;
+            font-size: 48px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .game-over-screen p {
+            color: #00ff00;
+            font-size: 28px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .game-over-screen button {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px #00ff00;
+        }
+
+        .game-over-screen button:hover {
+            background: #00ff00;
+            box-shadow: 0 0 20px #00ff00;
+            transform: scale(1.05);
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .score-item {
+            color: #00ff00;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            color: #00ff00;
+            font-size: 12px;
+            text-shadow: 0 0 5px #00ff00;
+            z-index: 10;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="pongCanvas"></canvas>
+        <div class="score-display">
+            <div class="score-item">Player: <span id="playerScore">0</span></div>
+            <div class="score-item">AI: <span id="aiScore">0</span></div>
+        </div>
+        <div class="info">
+            Move mouse up/down to control paddle
+        </div>
+        <div class="game-over-screen" id="gameOverScreen">
+            <h1 id="gameOverTitle">Game Over!</h1>
+            <p id="gameOverMessage">Player Wins!</p>
+            <button onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Audio context for sound effects
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Sound effect functions
+        function playSound(frequency, duration, type = 'sine') {
+            const now = audioContext.currentTime;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = frequency;
+            oscillator.type = type;
+
+            gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+            oscillator.start(now);
+            oscillator.stop(now + duration);
+        }
+
+        function playPaddleHit() {
+            playSound(400, 0.1); // Quick beep
+        }
+
+        function playScore() {
+            playSound(600, 0.2); // Higher beep for scoring
+        }
+
+        function playGameOver() {
+            // Winning sound - ascending notes
+            playSound(523, 0.15); // C5
+            setTimeout(() => playSound(659, 0.15), 150); // E5
+            setTimeout(() => playSound(784, 0.3), 300); // G5
+        }
+
+        const canvas = document.getElementById('pongCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size
+        canvas.width = 800;
+        canvas.height = 400;
+
+        // Game objects
+        const paddleWidth = 10;
+        const paddleHeight = 80;
+        const ballSize = 8;
+        const maxScore = 7;
+
+        let player = {
+            x: 10,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            dy: 0,
+            speed: 6
+        };
+
+        let ai = {
+            x: canvas.width - 20,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            dy: 0,
+            speed: 4
+        };
+
+        let ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            dx: 4,
+            dy: 4,
+            size: ballSize,
+            maxSpeed: 7
+        };
+
+        let score = {
+            player: 0,
+            ai: 0
+        };
+
+        let gameOver = false;
+        let mouseY = canvas.height / 2;
+
+        // Mouse movement
+        document.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseY = e.clientY - rect.top;
+        });
+
+        // Update player paddle position
+        function updatePlayer() {
+            if (mouseY - paddleHeight / 2 > 0 && mouseY + paddleHeight / 2 < canvas.height) {
+                player.y = mouseY - paddleHeight / 2;
+            } else if (mouseY < paddleHeight / 2) {
+                player.y = 0;
+            } else {
+                player.y = canvas.height - paddleHeight;
+            }
+        }
+
+        // AI paddle logic
+        function updateAI() {
+            const aiCenter = ai.y + ai.height / 2;
+            const ballCenter = ball.y;
+            const diff = ballCenter - aiCenter;
+
+            if (Math.abs(diff) > 10) {
+                if (diff > 0) {
+                    ai.y = Math.min(ai.y + ai.speed, canvas.height - ai.height);
+                } else {
+                    ai.y = Math.max(ai.y - ai.speed, 0);
+                }
+            }
+        }
+
+        // Update ball
+        function updateBall() {
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Ball collision with top and bottom
+            if (ball.y - ball.size < 0 || ball.y + ball.size > canvas.height) {
+                ball.dy *= -1;
+                ball.y = Math.max(ball.size, Math.min(canvas.height - ball.size, ball.y));
+            }
+
+            // Ball collision with paddles
+            if (
+                ball.x - ball.size < player.x + player.width &&
+                ball.y > player.y &&
+                ball.y < player.y + player.height
+            ) {
+                ball.dx = Math.abs(ball.dx);
+                const collidePoint = ball.y - (player.y + player.height / 2);
+                const collideNorm = collidePoint / (player.height / 2);
+                ball.dy = collideNorm * ball.maxSpeed;
+                ball.x = player.x + player.width + ball.size;
+                playPaddleHit();
+            }
+
+            if (
+                ball.x + ball.size > ai.x &&
+                ball.y > ai.y &&
+                ball.y < ai.y + ai.height
+            ) {
+                ball.dx = -Math.abs(ball.dx);
+                const collidePoint = ball.y - (ai.y + ai.height / 2);
+                const collideNorm = collidePoint / (ai.height / 2);
+                ball.dy = collideNorm * ball.maxSpeed;
+                ball.x = ai.x - ball.size;
+                playPaddleHit();
+            }
+
+            // Scoring
+            if (ball.x - ball.size < 0) {
+                score.ai++;
+                playScore();
+                resetBall();
+            }
+            if (ball.x + ball.size > canvas.width) {
+                score.player++;
+                playScore();
+                resetBall();
+            }
+
+            // Check game over
+            if (score.player >= maxScore || score.ai >= maxScore) {
+                endGame();
+            }
+        }
+
+        // Reset ball to center
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx = (Math.random() > 0.5 ? 1 : -1) * 4;
+            ball.dy = (Math.random() - 0.5) * 4;
+        }
+
+        // End game
+        function endGame() {
+            gameOver = true;
+            playGameOver();
+            const gameOverScreen = document.getElementById('gameOverScreen');
+            const gameOverTitle = document.getElementById('gameOverTitle');
+            const gameOverMessage = document.getElementById('gameOverMessage');
+
+            if (score.player >= maxScore) {
+                gameOverTitle.textContent = 'You Win!';
+                gameOverMessage.textContent = `Final Score: Player ${score.player} - AI ${score.ai}`;
+            } else {
+                gameOverTitle.textContent = 'Game Over!';
+                gameOverMessage.textContent = `AI Wins! Final Score: Player ${score.player} - AI ${score.ai}`;
+            }
+
+            gameOverScreen.classList.add('active');
+        }
+
+        // Draw functions
+        function drawRect(x, y, width, height, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, height);
+        }
+
+        function drawCircle(x, y, size, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawGame() {
+            // Clear canvas
+            drawRect(0, 0, canvas.width, canvas.height, '#000');
+
+            // Draw center line
+            ctx.strokeStyle = '#00ff00';
+            ctx.setLineDash([5, 10]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw paddles
+            drawRect(player.x, player.y, player.width, player.height, '#00ff00');
+            drawRect(ai.x, ai.y, ai.width, ai.height, '#ff00ff');
+
+            // Draw ball
+            drawCircle(ball.x, ball.y, ball.size, '#00ff00');
+        }
+
+        // Update score display
+        function updateScoreDisplay() {
+            document.getElementById('playerScore').textContent = score.player;
+            document.getElementById('aiScore').textContent = score.ai;
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!gameOver) {
+                updatePlayer();
+                updateAI();
+                updateBall();
+                updateScoreDisplay();
+            }
+
+            drawGame();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        gameLoop();
+    </script>
+</body>
+</html>
